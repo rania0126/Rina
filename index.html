@@ -3,6 +3,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RINA</title>
 <link rel="icon" href="logo.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#809671">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--matcha:#809671;--almond:#E5E0D8;--pistache:#B3B792;--chai:#D2AB80;--carob:#725C3A;--vanilla:#E5D2B8;--ink:#3b2f1e}
@@ -174,4 +177,5 @@ $('#adm').onclick=async()=>{try{const s=await getDocs(collection(db,'users'));
  $('#abody').innerHTML=`<p><b>${s.size}</b> utilisateur(s) inscrit(s)</p>`+s.docs.map(d=>{const u=d.data();return `<div class="row">${esc((u.firstName||'')+' '+(u.lastName||''))}<span>${esc(u.email||'')}</span></div>`}).join('');
  $('#adminbox').hidden=false}catch{alert('Accès refusé.')}};
 $('#aclose').onclick=()=>$('#adminbox').hidden=true;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
