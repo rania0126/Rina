@@ -1,6 +1,6 @@
 // Service worker minimal : rend l'app installable et garde la coquille hors ligne.
 // Les appels à l'IA, à Firebase et à /api ne sont JAMAIS mis en cache.
-const CACHE = "rina-v1";
+const CACHE = "rina-v2";
 const SHELL = ["/", "/index.html", "/logo.svg", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))));
 self.addEventListener("activate", e => e.waitUntil(
