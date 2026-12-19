@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#809671">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <style>
 :root{--matcha:#809671;--almond:#E5E0D8;--pistache:#B3B792;--chai:#D2AB80;--carob:#725C3A;--vanilla:#E5D2B8;--ink:#3b2f1e}
 *{box-sizing:border-box;margin:0}
@@ -78,6 +79,15 @@ pre{display:block;padding:10px;overflow:auto;white-space:pre-wrap}
 .gimg img{max-width:min(100%,420px);border-radius:18px;display:block;margin:8px 0}
 .gimg a{font-size:13px;color:var(--carob);text-decoration:none}
 @media(max-width:900px){#chips{margin:0 12px 8px}}
+.tw{overflow:auto;margin:.6em 0}
+.m table{border-collapse:collapse;width:100%;font-size:.95em}
+.m th{background:var(--matcha);color:#fff;text-align:left;padding:8px 12px}
+.m th:first-child{border-radius:12px 0 0 0}.m th:last-child{border-radius:0 12px 0 0}
+.m td{padding:8px 12px;border-bottom:1px solid var(--pistache)}
+.m tbody tr:nth-child(even){background:rgba(229,210,184,.35)}
+div.math{overflow-x:auto;padding:6px 0;margin:.4em 0}
+.chartbox{background:#fff;border-radius:18px;padding:14px;margin:.6em 0;max-width:640px}
+.chartbox .ghost{font-size:13px;color:var(--carob)}
 </style></head><body>
 
 <div id="auth"><form id="af" class="card">
@@ -121,24 +131,35 @@ const $=s=>document.querySelector(s);
 const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const EXT={python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',html:'html',css:'css',json:'json',java:'java',c:'c',cpp:'cpp',php:'php',sql:'sql',bash:'sh',sh:'sh',xml:'xml',csv:'csv',md:'md'};
 const attr=s=>s.replace(/"/g,'&quot;');
-const LIB={pdfjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',docx:'https://cdnjs.cloudflare.com/ajax/libs/html-docx-js/0.3.1/html-docx.min.js'};
+const LIB={pdfjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',docx:'https://cdnjs.cloudflare.com/ajax/libs/html-docx-js/0.3.1/html-docx.min.js',katex:'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js',katexcss:'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css',chart:'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'};
 const loaded={};
 const loadJS=u=>new Promise((ok,ko)=>{if(loaded[u])return ok();const s=document.createElement('script');s.src=u;s.onload=()=>{loaded[u]=1;ok()};s.onerror=ko;document.head.append(s)});
 const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 const hdr=async()=>({'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()});
-/* Markdown -> HTML (titres, listes, gras, code avec boutons, images à générer) */
-function md(t){const K=[];
+/* Markdown -> HTML : titres, listes, tableaux, formules LaTeX, graphiques, code, images */
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+function md(t){const K=[],M=[];
  t=t.replace(/```([\w+-]*)[ \t]*\n?([\s\S]*?)```/g,(_,l,c)=>'\n\u0000K'+(K.push([l.toLowerCase(),c.replace(/\n$/,'')])-1)+'\u0000\n')
-    .replace(/\[\[image:\s*([^\]]+)\]\]/gi,(_,p)=>'\n\u0000K'+(K.push(['@img',p.trim()])-1)+'\u0000\n');
+  .replace(/\[\[image:\s*([^\]]+)\]\]/gi,(_,p)=>'\n\u0000K'+(K.push(['@img',p.trim()])-1)+'\u0000\n')
+  .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g,(_,a,b)=>'\n\u0000K'+(K.push(['@math',(a||b).trim()])-1)+'\u0000\n')
+  .replace(/\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$/g,(m,a,b)=>{const x=(a||b).trim();if(b&&(/^\s|\s$/.test(b)||!/[\\^_={}]|^[A-Za-z]$/.test(x)))return m;return '\u0000M'+(M.push(x)-1)+'\u0000'})
+  .replace(/(?:^|\n)((?:[ \t]*\|.*\|[ \t]*(?:\n|$)){2,})/g,(m,blk)=>{const R=blk.trim().split('\n').map(r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim()));
+   if(R.length<2||!R[1].every(c=>/^:?-{2,}:?$/.test(c)))return m;
+   return '\n\u0000K'+(K.push(['@table',R[0],R.slice(2)])-1)+'\u0000\n'});
  let h=esc(t).split('\n').map(l=>{let m;
   if(m=l.match(/^(#{1,3})\s+(.*)/))return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
   if(m=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/))return `<li>${m[1]}</li>`;
   return l.trim()?`<p>${l}</p>`:''}).join('');
  return h.replace(/(<li>.*?<\/li>)+/g,s=>`<ul>${s}</ul>`)
   .replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
-  .replace(/<p>\u0000K(\d+)\u0000<\/p>/g,(_,i)=>{const [l,c]=K[i];
-   return l==='@img'?`<div class="gimg" data-p="${attr(esc(c))}"></div>`
-   :`<div class="code" data-l="${esc(l)}"><div class="bar"><span>${esc(l)||'code'}</span><span><button data-act="copy">Copier</button><button data-act="dlcode">Télécharger</button></span></div><pre>${esc(c)}</pre></div>`})}
+  .replace(/<p>\u0000K(\d+)\u0000<\/p>/g,(_,i)=>{const k=K[i],l=k[0];
+   if(l==='@img')return `<div class="gimg" data-p="${attr(esc(k[1]))}"></div>`;
+   if(l==='@math')return `<div class="math" data-d="1" data-tex="${attr(esc(k[1]))}">${esc(k[1])}</div>`;
+   if(l==='@table')return `<div class="tw"><table><thead><tr>${k[1].map(c=>'<th>'+inl(c)+'</th>').join('')}</tr></thead><tbody>${k[2].map(r=>'<tr>'+r.map(c=>'<td>'+inl(c)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+   if(l==='chart')return `<div class="chartbox" data-c="${attr(esc(k[1]))}"><canvas></canvas><button class="ghost" data-act="dlchart">⬇ Télécharger le graphique</button></div>`;
+   return `<div class="code" data-l="${esc(l)}"><div class="bar"><span>${esc(l)||'code'}</span><span><button data-act="copy">Copier</button><button data-act="dlcode">Télécharger</button></span></div><pre>${esc(k[1])}</pre></div>`})
+  .replace(/\u0000M(\d+)\u0000/g,(_,i)=>`<span class="math" data-tex="${attr(esc(M[i]))}">${esc(M[i])}</span>`)}
+
 const errs={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/email-already-in-use':'Cet e-mail a déjà un compte. Connecte-toi.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/invalid-email':'Adresse e-mail invalide.','auth/too-many-requests':'Trop d’essais. Réessaie plus tard.'};
 const msg=t=>$('#msg').textContent=t;
 let mode='in',user=null,chats=[],cur=null,busy=false;
@@ -184,12 +205,15 @@ async function save(){if(!cur.messages.length)return;
  delete cur.fresh;chats=[cur,...chats.filter(x=>x.id!==cur.id)];drawList()}
 const DOCBAR='<div class="docbar">⬇ Télécharger : <button data-act="pdf">PDF</button><button data-act="docx">Word</button><button data-act="txt">Texte</button></div>';
 function fill(d,t,auto){d.innerHTML=md(t)+(t.length>200?DOCBAR:'');hydrate(d,auto)}
-function hydrate(d,auto){d.querySelectorAll('.gimg').forEach(el=>{if(auto)gen(el);else el.innerHTML='<button class="ghost" data-act="gen">🎨 Générer cette image</button>'})}
+function hydrate(d,auto){
+ d.querySelectorAll('.gimg').forEach(el=>{if(auto)gen(el);else el.innerHTML='<button class="ghost" data-act="gen">🎨 Générer cette image</button>'});
+ if(d.querySelector('.math'))loadJS(LIB.katex).then(()=>d.querySelectorAll('.math').forEach(el=>{try{el.innerHTML=katex.renderToString(el.dataset.tex,{displayMode:el.dataset.d==='1',throwOnError:false})}catch{}})).catch(()=>{});
+ if(d.querySelector('.chartbox'))loadJS(LIB.chart).then(()=>d.querySelectorAll('.chartbox').forEach(el=>{try{drawChart(el.querySelector('canvas'),JSON.parse(el.dataset.c),true)}catch{el.firstChild.replaceWith('Graphique illisible.')}})).catch(()=>{})}
 function add(role,t,i,auto){const d=document.createElement('div');d.className='m '+role;if(i!==undefined)d.dataset.i=i;
  if(role==='assistant'&&i!==undefined)fill(d,t,auto);else d.innerHTML=md(t);
  $('#msgs').append(d);$('#msgs').scrollTop=1e9;return d}
 function draw(){const m=$('#msgs');m.innerHTML='';
- if(!cur.messages.length){m.innerHTML=`<div class="empty"><img src="logo.svg" width="84" alt=""><h2 class="brand">Bonjour ${esc(first())}</h2><p>Pose une question, joins un fichier ou une image, ou demande-moi de créer quelque chose.</p></div>`;return}
+ if(!cur.messages.length){m.innerHTML=`<div class="empty"><img src="logo.svg" width="84" alt=""><h2 class="brand">Bonjour ${esc(first())}</h2><p>Pose une question, colle ou joins une image ou un fichier, ou demande-moi de créer quelque chose.</p></div>`;return}
  cur.messages.forEach((x,i)=>add(x.role,x.show||x.content,i,false))}
 
 /* --- Images générées (via /api/image) --- */
@@ -214,20 +238,38 @@ async function readFile(f){
  return {name:f.name,kind:'text',data:text.slice(0,30000)}}
 
 /* --- Exports : PDF, Word, texte --- */
+/* --- Graphiques (Chart.js), PDF (impression), Word --- */
+const PAL=['#809671','#D2AB80','#725C3A','#B3B792','#C98B6B','#6F8FA3'];
+const BG={id:'bg',beforeDraw:c=>{const x=c.ctx;x.save();x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.restore()}};
+function drawChart(cv,j,resp){const pie=/pie|doughnut/.test(j.type);
+ const ds=(j.datasets||[{label:j.title,data:j.data}]).map((s,i)=>({...s,backgroundColor:pie?PAL:PAL[i%6]+(/line|scatter/.test(j.type)?'':'cc'),borderColor:pie?'#fff':PAL[i%6],borderWidth:2,tension:.3}));
+ const ax=(t)=>({title:{display:!!t,text:t||''}});
+ new Chart(cv,{type:j.type||'bar',data:{labels:j.labels,datasets:ds},plugins:[BG],options:{responsive:resp,animation:false,plugins:{title:{display:!!j.title,text:j.title||''},legend:{display:ds.length>1||pie}},scales:pie?{}:{x:ax(j.xLabel),y:ax(j.yLabel)}}})}
+async function chartImg(j){await loadJS(LIB.chart);const c=document.createElement('canvas');c.width=760;c.height=400;drawChart(c,j,false);return c.toDataURL('image/png')}
+const PRINTCSS='*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;color:#3b2f1e;line-height:1.55;font-size:12pt}h2,h3,h4{color:#725C3A}h2{border-bottom:2px solid #809671;padding-bottom:4px}table{border-collapse:collapse;width:100%;margin:10px 0}th{background:#809671;color:#fff;padding:6px 8px;border:1px solid #B3B792;text-align:left}td{padding:6px 8px;border:1px solid #B3B792}tbody tr:nth-child(even) td{background:#f4efe6}pre{background:#f1ebe0;padding:10px;white-space:pre-wrap;font-size:10pt}code{background:#f1ebe0}img{max-width:100%}.math{overflow:hidden}@page{margin:16mm}';
+async function printDoc(box){
+ const f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';document.body.append(f);
+ const w=f.contentWindow;w.document.open();
+ w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>RINA</title><link rel="stylesheet" href="'+LIB.katexcss+'"><style>'+PRINTCSS+'</style></head><body>'+box.innerHTML+'</body></html>');
+ w.document.close();await new Promise(r=>setTimeout(r,1500));w.focus();w.print();setTimeout(()=>f.remove(),120000)}
 async function exportDoc(kind,text){
  const box=document.createElement('div');box.innerHTML=md(text);box.querySelectorAll('.bar,.gimg').forEach(n=>n.remove());
  try{
- if(kind==='txt')return dl(new Blob([text],{type:'text/plain'}),'rina.txt');
- if(kind==='docx'){await loadJS(LIB.docx);return dl(htmlDocx.asBlob('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+box.innerHTML+'</body></html>'),'rina.docx')}
- await loadJS(LIB.jspdf);const d=new window.jspdf.jsPDF({unit:'pt',format:'a4'}),W=d.internal.pageSize.getWidth()-100,H=d.internal.pageSize.getHeight()-60;let y=60;
- const put=(s,size,st='normal',font='helvetica',ind=0)=>{d.setFont(font,st);d.setFontSize(size);d.splitTextToSize(s,W-ind).forEach(l=>{if(y>H){d.addPage();y=60}d.text(l,50+ind,y);y+=size*1.4});y+=size*.4};
- [...box.children].forEach(n=>{const t=n.textContent;
-  if(/^H\d$/.test(n.tagName))put(t,{H2:20,H3:16,H4:14}[n.tagName],'bold');
-  else if(n.tagName==='UL')[...n.children].forEach(li=>put('• '+li.textContent,11,'normal','helvetica',14));
-  else if(n.classList.contains('code'))put(n.querySelector('pre').textContent,9,'normal','courier');
-  else put(t,11)});
- d.save('rina.pdf')
+  if(kind==='txt')return dl(new Blob([text],{type:'text/plain'}),'rina.txt');
+  for(const el of box.querySelectorAll('.chartbox')){try{const im=document.createElement('img');im.src=await chartImg(JSON.parse(el.dataset.c));im.style.maxWidth='100%';el.replaceWith(im)}catch{el.remove()}}
+  if(kind==='pdf'){await loadJS(LIB.katex);
+   box.querySelectorAll('.math').forEach(el=>{try{el.innerHTML=katex.renderToString(el.dataset.tex,{displayMode:el.dataset.d==='1',throwOnError:false})}catch{}});
+   return printDoc(box)}
+  await loadJS(LIB.docx);
+  box.querySelectorAll('.math').forEach(el=>{const d=el.dataset.d==='1';el.textContent=(d?'$$ ':'$')+el.dataset.tex+(d?' $$':'$')});
+  box.querySelectorAll('h2,h3,h4').forEach(h=>h.style.color='#725C3A');
+  box.querySelectorAll('table').forEach(t=>t.style.cssText='border-collapse:collapse;width:100%');
+  box.querySelectorAll('th').forEach(c=>c.style.cssText='background:#809671;color:#ffffff;border:1px solid #B3B792;padding:6px');
+  box.querySelectorAll('td').forEach(c=>c.style.cssText='border:1px solid #B3B792;padding:6px');
+  box.querySelectorAll('tbody tr:nth-child(even) td').forEach(c=>c.style.background='#F4EFE6');
+  dl(htmlDocx.asBlob('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial">'+box.innerHTML+'</body></html>'),'rina.docx')
  }catch{alert('Export impossible pour le moment. Réessaie.')}}
+
 async function send(){const t=$('#in').value.trim();if((!t&&!pend.length)||busy)return;busy=true;$('#in').value='';
  const files=pend;pend=[];chips();
  const imgs=files.filter(f=>f.kind==='image'),docs=files.filter(f=>f.kind==='text');
@@ -250,18 +292,23 @@ $('#in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(
 /* --- Pièces jointes + boutons des messages --- */
 let pend=[];
 $('#att').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{for(const f of e.target.files){if(pend.length>=3){alert('3 fichiers maximum par message.');break}
- try{pend.push(await readFile(f))}catch(err){alert(err.message||'Fichier illisible.')}}e.target.value='';chips()};
+const addFiles=async fs=>{for(const f of fs){if(pend.length>=3){alert('3 fichiers maximum par message.');break}
+ try{pend.push(await readFile(f))}catch(err){alert(err.message||'Fichier illisible.')}}chips()};
+$('#file').onchange=async e=>{await addFiles(e.target.files);e.target.value=''};
+document.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();addFiles(fs)}});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files.length)addFiles(e.dataTransfer.files)});
 function chips(){$('#chips').innerHTML=pend.map((f,i)=>`<span class="chip">${f.kind==='image'?'🖼️':'📄'} ${esc(f.name)} <button data-rm="${i}" aria-label="Retirer">×</button></span>`).join('')}
 $('#chips').onclick=e=>{const i=e.target.dataset.rm;if(i!==undefined){pend.splice(+i,1);chips()}};
 $('#msgs').onclick=async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.dataset.act,m=b.closest('.m');
  if(a==='copy'){await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',1500)}
  else if(a==='dlcode'){const c=b.closest('.code');dl(new Blob([c.querySelector('pre').textContent]),'rina-code.'+(EXT[c.dataset.l]||'txt'))}
+ else if(a==='dlchart'){const x=document.createElement('a');x.href=b.closest('.chartbox').querySelector('canvas').toDataURL('image/png');x.download='rina-graphique.png';x.click()}
  else if(a==='gen')gen(b.closest('.gimg'));
  else exportDoc(a,cur.messages[m.dataset.i].content)};
 
 /* --- Studio : raccourcis qui préparent la question --- */
-[['Générer une image','Génère une image de : '],['Créer un document','Rédige un document complet sur : '],['Écrire du code','Écris le code de : '],['Résumer un texte','Résume ce texte en points clés :\n'],['Expliquer simplement','Explique-moi simplement : '],['Traduire','Traduis en anglais : '],['Faire un quiz','Crée un quiz de 5 questions sur : '],['Trouver des idées','Donne-moi 10 idées pour : '],['Corriger un texte','Corrige l’orthographe et la grammaire de ce texte :\n']]
+[['Cours détaillé','Fais un cours très détaillé et complet (définitions, formules, exemples chiffrés résolus, exercices corrigés) sur : '],['Créer un graphique','Crée un graphique avec des valeurs réalistes pour : '],['Faire un tableau','Fais un tableau comparatif de : '],['Générer une image','Génère une image de : '],['Créer un document','Rédige un document complet sur : '],['Écrire du code','Écris le code de : '],['Résumer un texte','Résume ce texte en points clés :\n'],['Expliquer simplement','Explique-moi simplement : '],['Traduire','Traduis en anglais : '],['Faire un quiz','Crée un quiz de 5 questions sur : '],['Trouver des idées','Donne-moi 10 idées pour : '],['Corriger un texte','Corrige l’orthographe et la grammaire de ce texte :\n']]
  .forEach(([n,p])=>{const b=document.createElement('button');b.className='item';b.textContent=n;b.onclick=()=>{$('#in').value=p;$('#in').focus()};$('#tools').append(b)});
 
 /* --- Admin : visible seulement si ton uid figure dans la collection « admins » --- */
