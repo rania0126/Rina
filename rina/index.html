@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RINA</title>
+<link rel="icon" href="logo.svg">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--matcha:#809671;--almond:#E5E0D8;--pistache:#B3B792;--chai:#D2AB80;--carob:#725C3A;--vanilla:#E5D2B8;--ink:#3b2f1e}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font-family:'DM Sans',sans-serif;color:var(--ink);height:100vh;display:flex;flex-direction:column;
+background:radial-gradient(circle at 12% 8%,#fff 0,transparent 32%),radial-gradient(circle at 92% 92%,var(--vanilla) 0,transparent 42%),var(--almond)}
+.brand{font-family:'Cormorant Garamond',serif;font-style:italic;font-weight:600}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--matcha);outline-offset:2px}
+.panel,.card{background:linear-gradient(145deg,rgba(255,255,255,.8),rgba(229,210,184,.35));border-radius:26px;box-shadow:inset 0 1px 0 #fff,0 12px 32px rgba(114,92,58,.12)}
+#auth{flex:1;display:grid;place-items:center;padding:16px}
+.card{width:min(400px,100%);padding:32px;display:grid;gap:12px;text-align:center;justify-items:center}
+.card input{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--pistache);background:rgba(255,255,255,.7)}
+.card h1{font-size:44px;line-height:1}
+#names{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.tabs{display:flex;gap:4px;background:var(--almond);padding:4px;border-radius:999px;width:100%}
+.tabs button{flex:1;border:0;background:none;padding:8px;border-radius:999px;cursor:pointer}
+.tabs .on{background:#fff;box-shadow:0 2px 6px rgba(114,92,58,.18)}
+.main{width:100%;border:0;padding:12px;border-radius:999px;cursor:pointer;color:#fff;font-weight:500;background:radial-gradient(circle at 30% 25%,#a9bd9a,var(--matcha) 60%,#66795a)}
+#forgot{color:var(--carob);font-size:14px}
+#msg{font-size:14px;color:var(--carob);min-height:1em}
+#app{flex:1;display:flex;flex-direction:column;min-height:0}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 20px}
+.logo,.right{display:flex;align-items:center;gap:10px}
+.big{font-size:32px}
+.ghost{border:0;background:none;padding:8px 12px;border-radius:999px;cursor:pointer}
+.ghost:hover{background:rgba(255,255,255,.6)}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:500;color:var(--carob);background:radial-gradient(circle at 30% 25%,#fff,var(--vanilla) 70%,var(--chai))}
+main{flex:1;min-height:0;display:grid;grid-template-columns:250px 1fr 240px;gap:16px;padding:0 16px 16px}
+.panel{padding:18px;display:flex;flex-direction:column;min-height:0}
+.side h3{font-weight:500;margin-bottom:12px}
+#list,#tools{display:grid;gap:6px;overflow:auto;align-content:start}
+.item{text-align:left;border:0;background:none;padding:10px 12px;border-radius:14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item:hover,.item.on{background:rgba(179,183,146,.35)}
+#tools .item{background:rgba(255,255,255,.65);white-space:normal}
+.chat{padding:0}
+#msgs{flex:1;overflow:auto;padding:28px 8% 12px;display:flex;flex-direction:column;gap:18px}
+.m{line-height:1.65;max-width:80ch}
+.m.user{align-self:flex-end;background:var(--vanilla);padding:12px 20px;border-radius:24px 24px 6px 24px}
+.m.wait{opacity:.5}
+code,pre{background:rgba(114,92,58,.1);border-radius:6px;padding:1px 5px;font-size:.92em}
+pre{display:block;padding:10px;overflow:auto;white-space:pre-wrap}
+.empty{margin:auto;text-align:center;display:grid;gap:8px;justify-items:center}
+.empty h2{font-size:38px}
+.composer{margin:0 8%;display:flex;align-items:flex-end;gap:8px;background:#fff;border-radius:30px;padding:8px 8px 8px 22px;box-shadow:0 6px 20px rgba(114,92,58,.15)}
+.composer textarea{flex:1;border:0;outline:0;resize:none;max-height:140px;padding:9px 0;background:none}
+#send{width:42px;height:42px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:20px;background:radial-gradient(circle at 30% 25%,#a9bd9a,var(--matcha) 60%,#66795a)}
+.chat small{text-align:center;padding:8px;color:var(--carob);opacity:.8}
+#adminbox{position:fixed;inset:0;background:rgba(59,47,30,.35);display:grid;place-items:center;padding:16px}
+#adminbox .card{text-align:left;justify-items:stretch;max-height:80vh;overflow:auto}
+.row{padding:8px 0;border-top:1px solid var(--almond)}
+.row span{display:block;font-size:13px;opacity:.7}
+@media(max-width:900px){main{grid-template-columns:1fr}.side{display:none}#msgs{padding:20px 14px}.composer{margin:0 12px}#uname{display:none}}
+</style></head><body>
+
+<div id="auth"><form id="af" class="card">
+<img src="logo.svg" width="76" alt="Logo RINA"><h1 class="brand">RINA</h1>
+<div class="tabs"><button type="button" data-m="in" class="on">Se connecter</button><button type="button" data-m="up">Créer un compte</button></div>
+<div id="names" hidden><input id="fn" placeholder="Prénom" autocomplete="given-name"><input id="ln" placeholder="Nom" autocomplete="family-name"></div>
+<input id="em" type="email" placeholder="E-mail" required autocomplete="email">
+<input id="pw" type="password" placeholder="Mot de passe (6 caractères min.)" required minlength="6" autocomplete="current-password">
+<button class="main" id="go">Se connecter</button>
+<a href="#" id="forgot">Mot de passe oublié ?</a>
+<p id="msg" role="alert"></p>
+</form></div>
+
+<div id="app" hidden>
+<header><div class="logo"><img src="logo.svg" width="38" alt=""><span class="brand big">RINA</span></div>
+<div class="right"><button id="newc" class="ghost">+ Nouvelle discussion</button><button id="adm" class="ghost" hidden>Admin</button>
+<span class="brand" id="uname"></span><div class="av" id="av"></div><button id="out" class="ghost">Quitter</button></div></header>
+<main>
+<aside class="panel side"><h3>Discussions</h3><div id="list"></div></aside>
+<section class="panel chat"><div id="msgs"></div>
+<div class="composer"><textarea id="in" rows="1" placeholder="Pose une question ou crée quelque chose"></textarea><button id="send" aria-label="Envoyer">↑</button></div>
+<small>RINA peut faire des erreurs, vérifie les informations importantes.</small></section>
+<aside class="panel side"><h3>Studio</h3><div id="tools"></div></aside>
+</main></div>
+
+<div id="adminbox" hidden><div class="card"><h2>Utilisateurs</h2><div id="abody"></div><button class="main" id="aclose">Fermer</button></div></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,sendPasswordResetEmail,updateProfile,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,setDoc,getDoc,getDocs,collection,query,orderBy,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ====== À REMPLIR (Console Firebase > Paramètres du projet > Vos applications) ======
+   Ces valeurs ne sont pas secrètes : la sécurité vient des règles Firestore. */
+const firebaseConfig = {
+  apiKey: "AIzaSyBgwiok7BPHVxNUFxudIlATy1-RS1ArKmw",
+  authDomain: "rina-ia.firebaseapp.com",
+  projectId: "rina-ia",
+  storageBucket: "rina-ia.firebasestorage.app",
+  messagingSenderId: "509688315488",
+  appId: "1:509688315488:web:4a7f9644e23773bf6f4d05"
+};
+
+const API_URL="/api/chat";
+const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
+const $=s=>document.querySelector(s);
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const md=t=>esc(t).replace(/```([\s\S]*?)```/g,'<pre>$1</pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const errs={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/email-already-in-use':'Cet e-mail a déjà un compte. Connecte-toi.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/invalid-email':'Adresse e-mail invalide.','auth/too-many-requests':'Trop d’essais. Réessaie plus tard.'};
+const msg=t=>$('#msg').textContent=t;
+let mode='in',user=null,chats=[],cur=null,busy=false;
+
+/* --- Connexion / inscription --- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ $('#names').hidden=mode==='in';$('#go').textContent=mode==='in'?'Se connecter':'Créer mon compte';msg('')});
+$('#af').onsubmit=async e=>{e.preventDefault();msg('');const em=$('#em').value.trim(),pw=$('#pw').value;
+ try{if(mode==='up'){const fn=$('#fn').value.trim(),ln=$('#ln').value.trim();
+   if(!fn||!ln)return msg('Renseigne ton prénom et ton nom.');
+   const c=await createUserWithEmailAndPassword(auth,em,pw);
+   await updateProfile(c.user,{displayName:fn+' '+ln});
+   await setDoc(doc(db,'users',c.user.uid),{firstName:fn,lastName:ln,email:em,createdAt:serverTimestamp()});
+   paint(c.user);draw();
+  }else await signInWithEmailAndPassword(auth,em,pw)}
+ catch(err){msg(errs[err.code]||'Une erreur est survenue. Réessaie.')}};
+$('#forgot').onclick=async e=>{e.preventDefault();const em=$('#em').value.trim();
+ if(!em)return msg('Saisis ton e-mail, puis clique à nouveau sur « Mot de passe oublié ».');
+ try{await sendPasswordResetEmail(auth,em);msg('E-mail de réinitialisation envoyé. Vérifie ta boîte de réception.')}
+ catch{msg('Envoi impossible. Vérifie l’adresse e-mail.')}};
+$('#out').onclick=()=>signOut(auth);
+
+const first=()=>(user?.displayName||'').split(' ')[0];
+function paint(u){user=u;const n=u.displayName||u.email;$('#uname').textContent=n;$('#av').textContent=n[0].toUpperCase()}
+
+onAuthStateChanged(auth,async u=>{user=u;$('#auth').hidden=!!u;$('#app').hidden=!u;if(!u)return;
+ paint(u);
+ try{$('#adm').hidden=!(await getDoc(doc(db,'admins',u.uid))).exists()}catch{$('#adm').hidden=true}
+ try{await loadList()}catch{chats=[]}
+ newChat()});
+
+/* --- Discussions (stockées dans Firestore, donc conservées quel que soit le modèle d'IA) --- */
+async function loadList(){const s=await getDocs(query(collection(db,'users',user.uid,'chats'),orderBy('updated','desc')));
+ chats=s.docs.map(d=>({id:d.id,...d.data()}))}
+function drawList(){const l=$('#list');l.innerHTML='';
+ chats.forEach(c=>{const b=document.createElement('button');b.className='item'+(cur&&cur.id===c.id?' on':'');
+  b.textContent=c.title;b.onclick=()=>{cur=c;draw();drawList()};l.append(b)})}
+function newChat(){cur={id:crypto.randomUUID(),title:'Nouvelle discussion',messages:[],fresh:true};draw();drawList()}
+$('#newc').onclick=newChat;
+async function save(){if(!cur.messages.length)return;
+ await setDoc(doc(db,'users',user.uid,'chats',cur.id),{title:cur.title,messages:cur.messages,updated:serverTimestamp()});
+ delete cur.fresh;chats=[cur,...chats.filter(x=>x.id!==cur.id)];drawList()}
+function add(role,t){const d=document.createElement('div');d.className='m '+role;d.innerHTML=md(t);$('#msgs').append(d);$('#msgs').scrollTop=1e9;return d}
+function draw(){const m=$('#msgs');m.innerHTML='';
+ if(!cur.messages.length){m.innerHTML=`<div class="empty"><img src="logo.svg" width="84" alt=""><h2 class="brand">Bonjour ${esc(first())}</h2><p>Pose une question ou choisis un outil dans le Studio.</p></div>`;return}
+ cur.messages.forEach(x=>add(x.role,x.content))}
+
+async function send(){const t=$('#in').value.trim();if(!t||busy)return;busy=true;$('#in').value='';
+ if(!cur.messages.length){$('#msgs').innerHTML='';cur.title=t.slice(0,40)}
+ cur.messages.push({role:'user',content:t});add('user',t);
+ const w=add('assistant','…');w.classList.add('wait');
+ try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({messages:cur.messages})});
+  const d=await r.json();if(!r.ok)throw 0;
+  cur.messages.push({role:'assistant',content:d.reply});w.classList.remove('wait');w.innerHTML=md(d.reply);
+ }catch{w.classList.remove('wait');w.textContent='RINA est très sollicitée en ce moment. Renvoie ton message dans quelques instants.';cur.messages.pop()}
+ busy=false;try{await save()}catch{}}
+$('#send').onclick=send;
+$('#in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
+
+/* --- Studio : raccourcis qui préparent la question --- */
+[['Résumer un texte','Résume ce texte en points clés :\n'],['Expliquer simplement','Explique-moi simplement : '],['Traduire','Traduis en anglais : '],['Faire un quiz','Crée un quiz de 5 questions sur : '],['Trouver des idées','Donne-moi 10 idées pour : '],['Corriger un texte','Corrige l’orthographe et la grammaire de ce texte :\n']]
+ .forEach(([n,p])=>{const b=document.createElement('button');b.className='item';b.textContent=n;b.onclick=()=>{$('#in').value=p;$('#in').focus()};$('#tools').append(b)});
+
+/* --- Admin : visible seulement si ton uid figure dans la collection « admins » --- */
+$('#adm').onclick=async()=>{try{const s=await getDocs(collection(db,'users'));
+ $('#abody').innerHTML=`<p><b>${s.size}</b> utilisateur(s) inscrit(s)</p>`+s.docs.map(d=>{const u=d.data();return `<div class="row">${esc((u.firstName||'')+' '+(u.lastName||''))}<span>${esc(u.email||'')}</span></div>`}).join('');
+ $('#adminbox').hidden=false}catch{alert('Accès refusé.')}};
+$('#aclose').onclick=()=>$('#adminbox').hidden=true;
+</script></body></html>
