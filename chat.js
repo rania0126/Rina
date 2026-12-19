@@ -2,9 +2,9 @@
 const SYSTEM = "Tu es RINA, une assistante claire, chaleureuse et précise. Réponds dans la langue de l'utilisateur (français par défaut).";
 
 const providers = [
-  { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: process.env.GEMINI_KEY, model: "gemini-2.0-flash" },
-  { url: "https://api.groq.com/openai/v1/chat/completions", key: process.env.GROQ_KEY, model: "llama-3.3-70b-versatile" },
-  { url: "https://api.mistral.ai/v1/chat/completions", key: process.env.MISTRAL_KEY, model: "mistral-small-latest" },
+  { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: process.env.GEMINI_KEY, model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite" },
+  { url: "https://api.groq.com/openai/v1/chat/completions", key: process.env.GROQ_KEY, model: process.env.GROQ_MODEL || "llama-3.3-70b-versatile" },
+  { url: "https://api.mistral.ai/v1/chat/completions", key: process.env.MISTRAL_KEY, model: process.env.MISTRAL_MODEL || "mistral-small-latest" },
 ].filter(p => p.key);
 
 export default async function handler(req, res) {
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
         body: JSON.stringify({ model: p.model, messages }),
       });
-      if (r.status === 429 || r.status >= 500) continue;
+      if (!r.ok) { console.log("Échec", p.model, r.status, (await r.text()).slice(0, 300)); continue; }
       const d = await r.json();
       const reply = d.choices?.[0]?.message?.content;
       if (reply) return res.status(200).json({ reply });
