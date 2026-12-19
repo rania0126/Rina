@@ -60,6 +60,24 @@ pre{display:block;padding:10px;overflow:auto;white-space:pre-wrap}
 .row{padding:8px 0;border-top:1px solid var(--almond)}
 .row span{display:block;font-size:13px;opacity:.7}
 @media(max-width:900px){main{grid-template-columns:1fr}.side{display:none}#msgs{padding:20px 14px}.composer{margin:0 12px}#uname{display:none}}
+#chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 8% 8px}
+.chip{background:var(--vanilla);border-radius:999px;padding:4px 6px 4px 12px;font-size:14px}
+.chip button{border:0;background:none;cursor:pointer;font-size:16px}
+.composer{padding-left:8px}
+#att{width:42px;height:42px;flex:none;border-radius:50%;border:0;background:var(--almond);cursor:pointer;font-size:24px;color:var(--carob)}
+.composer textarea{padding-left:6px}
+.m p{margin:0 0 .7em}.m p:last-child{margin:0}
+.m h2,.m h3,.m h4{margin:.8em 0 .4em;font-weight:500}
+.m ul{padding-left:1.3em;margin:0 0 .7em}
+.code{background:#f1ebe0;border-radius:14px;overflow:hidden;margin:.5em 0}
+.code .bar{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font-size:13px;background:rgba(114,92,58,.12)}
+.code .bar button,.docbar button{border:0;background:none;cursor:pointer;color:var(--carob);font-size:13px;padding:3px 8px;border-radius:8px}
+.code .bar button:hover,.docbar button:hover{background:rgba(255,255,255,.7)}
+.code pre{margin:0;padding:12px;border-radius:0;background:none}
+.docbar{margin-top:10px;display:flex;gap:4px;align-items:center;font-size:13px}
+.gimg img{max-width:min(100%,420px);border-radius:18px;display:block;margin:8px 0}
+.gimg a{font-size:13px;color:var(--carob);text-decoration:none}
+@media(max-width:900px){#chips{margin:0 12px 8px}}
 </style></head><body>
 
 <div id="auth"><form id="af" class="card">
@@ -80,7 +98,8 @@ pre{display:block;padding:10px;overflow:auto;white-space:pre-wrap}
 <main>
 <aside class="panel side"><h3>Discussions</h3><div id="list"></div></aside>
 <section class="panel chat"><div id="msgs"></div>
-<div class="composer"><textarea id="in" rows="1" placeholder="Pose une question ou crée quelque chose"></textarea><button id="send" aria-label="Envoyer">↑</button></div>
+<div id="chips"></div>
+<div class="composer"><button id="att" aria-label="Joindre un fichier" title="Joindre une image ou un document">+</button><input type="file" id="file" multiple hidden accept="image/*,.pdf,.docx,.txt,.md,.csv,.json,.js,.py,.html,.css,.xml"><textarea id="in" rows="1" placeholder="Pose une question ou crée quelque chose"></textarea><button id="send" aria-label="Envoyer">↑</button></div>
 <small>RINA peut faire des erreurs, vérifie les informations importantes.</small></section>
 <aside class="panel side"><h3>Studio</h3><div id="tools"></div></aside>
 </main></div>
@@ -94,20 +113,32 @@ import {getFirestore,doc,setDoc,getDoc,getDocs,collection,query,orderBy,serverTi
 
 /* ====== À REMPLIR (Console Firebase > Paramètres du projet > Vos applications) ======
    Ces valeurs ne sont pas secrètes : la sécurité vient des règles Firestore. */
-const firebaseConfig = {
-  apiKey: "AIzaSyBgwiok7BPHVxNUFxudIlATy1-RS1ArKmw",
-  authDomain: "rina-ia.firebaseapp.com",
-  projectId: "rina-ia",
-  storageBucket: "rina-ia.firebasestorage.app",
-  messagingSenderId: "509688315488",
-  appId: "1:509688315488:web:4a7f9644e23773bf6f4d05"
-};
-
+const firebaseConfig={apiKey:"AIzaSyBgwiok7BPHVxNUFxudIlATy1-RS1ArKmw",authDomain:"rina-ia.firebaseapp.com",projectId:"rina-ia",storageBucket:"rina-ia.firebasestorage.app",messagingSenderId:"509688315488",appId:"1:509688315488:web:4a7f9644e23773bf6f4d05"};
 const API_URL="/api/chat";
+
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s);
 const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-const md=t=>esc(t).replace(/```([\s\S]*?)```/g,'<pre>$1</pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+const EXT={python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',html:'html',css:'css',json:'json',java:'java',c:'c',cpp:'cpp',php:'php',sql:'sql',bash:'sh',sh:'sh',xml:'xml',csv:'csv',md:'md'};
+const attr=s=>s.replace(/"/g,'&quot;');
+const LIB={pdfjs:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',docx:'https://cdnjs.cloudflare.com/ajax/libs/html-docx-js/0.3.1/html-docx.min.js'};
+const loaded={};
+const loadJS=u=>new Promise((ok,ko)=>{if(loaded[u])return ok();const s=document.createElement('script');s.src=u;s.onload=()=>{loaded[u]=1;ok()};s.onerror=ko;document.head.append(s)});
+const dl=(b,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const hdr=async()=>({'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()});
+/* Markdown -> HTML (titres, listes, gras, code avec boutons, images à générer) */
+function md(t){const K=[];
+ t=t.replace(/```([\w+-]*)[ \t]*\n?([\s\S]*?)```/g,(_,l,c)=>'\n\u0000K'+(K.push([l.toLowerCase(),c.replace(/\n$/,'')])-1)+'\u0000\n')
+    .replace(/\[\[image:\s*([^\]]+)\]\]/gi,(_,p)=>'\n\u0000K'+(K.push(['@img',p.trim()])-1)+'\u0000\n');
+ let h=esc(t).split('\n').map(l=>{let m;
+  if(m=l.match(/^(#{1,3})\s+(.*)/))return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
+  if(m=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/))return `<li>${m[1]}</li>`;
+  return l.trim()?`<p>${l}</p>`:''}).join('');
+ return h.replace(/(<li>.*?<\/li>)+/g,s=>`<ul>${s}</ul>`)
+  .replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+  .replace(/<p>\u0000K(\d+)\u0000<\/p>/g,(_,i)=>{const [l,c]=K[i];
+   return l==='@img'?`<div class="gimg" data-p="${attr(esc(c))}"></div>`
+   :`<div class="code" data-l="${esc(l)}"><div class="bar"><span>${esc(l)||'code'}</span><span><button data-act="copy">Copier</button><button data-act="dlcode">Télécharger</button></span></div><pre>${esc(c)}</pre></div>`})}
 const errs={'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/email-already-in-use':'Cet e-mail a déjà un compte. Connecte-toi.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/invalid-email':'Adresse e-mail invalide.','auth/too-many-requests':'Trop d’essais. Réessaie plus tard.'};
 const msg=t=>$('#msg').textContent=t;
 let mode='in',user=null,chats=[],cur=null,busy=false;
@@ -151,25 +182,86 @@ $('#newc').onclick=newChat;
 async function save(){if(!cur.messages.length)return;
  await setDoc(doc(db,'users',user.uid,'chats',cur.id),{title:cur.title,messages:cur.messages,updated:serverTimestamp()});
  delete cur.fresh;chats=[cur,...chats.filter(x=>x.id!==cur.id)];drawList()}
-function add(role,t){const d=document.createElement('div');d.className='m '+role;d.innerHTML=md(t);$('#msgs').append(d);$('#msgs').scrollTop=1e9;return d}
+const DOCBAR='<div class="docbar">⬇ Télécharger : <button data-act="pdf">PDF</button><button data-act="docx">Word</button><button data-act="txt">Texte</button></div>';
+function fill(d,t,auto){d.innerHTML=md(t)+(t.length>200?DOCBAR:'');hydrate(d,auto)}
+function hydrate(d,auto){d.querySelectorAll('.gimg').forEach(el=>{if(auto)gen(el);else el.innerHTML='<button class="ghost" data-act="gen">🎨 Générer cette image</button>'})}
+function add(role,t,i,auto){const d=document.createElement('div');d.className='m '+role;if(i!==undefined)d.dataset.i=i;
+ if(role==='assistant'&&i!==undefined)fill(d,t,auto);else d.innerHTML=md(t);
+ $('#msgs').append(d);$('#msgs').scrollTop=1e9;return d}
 function draw(){const m=$('#msgs');m.innerHTML='';
- if(!cur.messages.length){m.innerHTML=`<div class="empty"><img src="logo.svg" width="84" alt=""><h2 class="brand">Bonjour ${esc(first())}</h2><p>Pose une question ou choisis un outil dans le Studio.</p></div>`;return}
- cur.messages.forEach(x=>add(x.role,x.content))}
+ if(!cur.messages.length){m.innerHTML=`<div class="empty"><img src="logo.svg" width="84" alt=""><h2 class="brand">Bonjour ${esc(first())}</h2><p>Pose une question, joins un fichier ou une image, ou demande-moi de créer quelque chose.</p></div>`;return}
+ cur.messages.forEach((x,i)=>add(x.role,x.show||x.content,i,false))}
 
-async function send(){const t=$('#in').value.trim();if(!t||busy)return;busy=true;$('#in').value='';
- if(!cur.messages.length){$('#msgs').innerHTML='';cur.title=t.slice(0,40)}
- cur.messages.push({role:'user',content:t});add('user',t);
- const w=add('assistant','…');w.classList.add('wait');
- try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({messages:cur.messages})});
+/* --- Images générées (via /api/image) --- */
+async function gen(el){el.innerHTML='<span class="wait">Création de l’image… (jusqu’à 30 s)</span>';
+ try{const r=await fetch(API_URL.replace('chat','image'),{method:'POST',headers:await hdr(),body:JSON.stringify({prompt:el.dataset.p})});
   const d=await r.json();if(!r.ok)throw 0;
-  cur.messages.push({role:'assistant',content:d.reply});w.classList.remove('wait');w.innerHTML=md(d.reply);
+  el.innerHTML=`<img src="${d.image}" alt="Image générée"><a class="ghost" download="rina-image.jpg" href="${d.image}">⬇ Télécharger l’image</a>`}
+ catch{el.innerHTML='<button class="ghost" data-act="gen">Impossible de créer l’image. Réessayer</button>'}}
+
+/* --- Lecture des fichiers joints --- */
+const shrink=f=>new Promise((ok,ko)=>{const i=new Image();i.onload=()=>{const r=Math.min(1,1024/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))};i.onerror=ko;i.src=URL.createObjectURL(f)});
+async function readFile(f){
+ if(f.size>10e6)throw new Error(f.name+' : fichier trop lourd (10 Mo max).');
+ if(f.type.startsWith('image/'))return {name:f.name,kind:'image',data:await shrink(f)};
+ const ext=f.name.split('.').pop().toLowerCase();let text='';
+ if(ext==='pdf'){await loadJS(LIB.pdfjs);pdfjsLib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+  const p=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+  for(let i=1;i<=Math.min(p.numPages,40);i++)text+=(await (await p.getPage(i)).getTextContent()).items.map(x=>x.str).join(' ')+'\n'}
+ else if(ext==='docx'){await loadJS(LIB.mammoth);text=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value}
+ else text=await f.text();
+ if(!text.trim())throw new Error(f.name+' : aucun texte lisible (PDF scanné ?). Envoie plutôt une photo de la page.');
+ return {name:f.name,kind:'text',data:text.slice(0,30000)}}
+
+/* --- Exports : PDF, Word, texte --- */
+async function exportDoc(kind,text){
+ const box=document.createElement('div');box.innerHTML=md(text);box.querySelectorAll('.bar,.gimg').forEach(n=>n.remove());
+ try{
+ if(kind==='txt')return dl(new Blob([text],{type:'text/plain'}),'rina.txt');
+ if(kind==='docx'){await loadJS(LIB.docx);return dl(htmlDocx.asBlob('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'+box.innerHTML+'</body></html>'),'rina.docx')}
+ await loadJS(LIB.jspdf);const d=new window.jspdf.jsPDF({unit:'pt',format:'a4'}),W=d.internal.pageSize.getWidth()-100,H=d.internal.pageSize.getHeight()-60;let y=60;
+ const put=(s,size,st='normal',font='helvetica',ind=0)=>{d.setFont(font,st);d.setFontSize(size);d.splitTextToSize(s,W-ind).forEach(l=>{if(y>H){d.addPage();y=60}d.text(l,50+ind,y);y+=size*1.4});y+=size*.4};
+ [...box.children].forEach(n=>{const t=n.textContent;
+  if(/^H\d$/.test(n.tagName))put(t,{H2:20,H3:16,H4:14}[n.tagName],'bold');
+  else if(n.tagName==='UL')[...n.children].forEach(li=>put('• '+li.textContent,11,'normal','helvetica',14));
+  else if(n.classList.contains('code'))put(n.querySelector('pre').textContent,9,'normal','courier');
+  else put(t,11)});
+ d.save('rina.pdf')
+ }catch{alert('Export impossible pour le moment. Réessaie.')}}
+async function send(){const t=$('#in').value.trim();if((!t&&!pend.length)||busy)return;busy=true;$('#in').value='';
+ const files=pend;pend=[];chips();
+ const imgs=files.filter(f=>f.kind==='image'),docs=files.filter(f=>f.kind==='text');
+ let content=docs.map(f=>`[Fichier : ${f.name}]\n${f.data}\n\n`).join('')+(t||(files.length?'Analyse ce que je t’envoie.':''));
+ if(imgs.length)content=`[Image(s) jointe(s) : ${imgs.map(f=>f.name).join(', ')}]\n`+content;
+ const show=(files.length?files.map(f=>'📎 '+f.name).join('\n')+'\n':'')+t;
+ if(!cur.messages.length){$('#msgs').innerHTML='';cur.title=(t||files[0].name).slice(0,40)}
+ cur.messages.push({role:'user',content,show});add('user',show,cur.messages.length-1,false);
+ const w=add('assistant','…');w.classList.add('wait');
+ try{const payload=cur.messages.map(m=>({role:m.role,content:m.content}));
+  if(imgs.length)payload[payload.length-1].content=[{type:'text',text:content},...imgs.map(f=>({type:'image_url',image_url:{url:f.data}}))];
+  const r=await fetch(API_URL,{method:'POST',headers:await hdr(),body:JSON.stringify({messages:payload})});
+  const d=await r.json();if(!r.ok)throw 0;
+  cur.messages.push({role:'assistant',content:d.reply});w.classList.remove('wait');w.dataset.i=cur.messages.length-1;fill(w,d.reply,true);$('#msgs').scrollTop=1e9;
  }catch{w.classList.remove('wait');w.textContent='RINA est très sollicitée en ce moment. Renvoie ton message dans quelques instants.';cur.messages.pop()}
  busy=false;try{await save()}catch{}}
 $('#send').onclick=send;
 $('#in').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 
+/* --- Pièces jointes + boutons des messages --- */
+let pend=[];
+$('#att').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{for(const f of e.target.files){if(pend.length>=3){alert('3 fichiers maximum par message.');break}
+ try{pend.push(await readFile(f))}catch(err){alert(err.message||'Fichier illisible.')}}e.target.value='';chips()};
+function chips(){$('#chips').innerHTML=pend.map((f,i)=>`<span class="chip">${f.kind==='image'?'🖼️':'📄'} ${esc(f.name)} <button data-rm="${i}" aria-label="Retirer">×</button></span>`).join('')}
+$('#chips').onclick=e=>{const i=e.target.dataset.rm;if(i!==undefined){pend.splice(+i,1);chips()}};
+$('#msgs').onclick=async e=>{const b=e.target.closest('button[data-act]');if(!b)return;const a=b.dataset.act,m=b.closest('.m');
+ if(a==='copy'){await navigator.clipboard.writeText(b.closest('.code').querySelector('pre').textContent);b.textContent='Copié ✓';setTimeout(()=>b.textContent='Copier',1500)}
+ else if(a==='dlcode'){const c=b.closest('.code');dl(new Blob([c.querySelector('pre').textContent]),'rina-code.'+(EXT[c.dataset.l]||'txt'))}
+ else if(a==='gen')gen(b.closest('.gimg'));
+ else exportDoc(a,cur.messages[m.dataset.i].content)};
+
 /* --- Studio : raccourcis qui préparent la question --- */
-[['Résumer un texte','Résume ce texte en points clés :\n'],['Expliquer simplement','Explique-moi simplement : '],['Traduire','Traduis en anglais : '],['Faire un quiz','Crée un quiz de 5 questions sur : '],['Trouver des idées','Donne-moi 10 idées pour : '],['Corriger un texte','Corrige l’orthographe et la grammaire de ce texte :\n']]
+[['Générer une image','Génère une image de : '],['Créer un document','Rédige un document complet sur : '],['Écrire du code','Écris le code de : '],['Résumer un texte','Résume ce texte en points clés :\n'],['Expliquer simplement','Explique-moi simplement : '],['Traduire','Traduis en anglais : '],['Faire un quiz','Crée un quiz de 5 questions sur : '],['Trouver des idées','Donne-moi 10 idées pour : '],['Corriger un texte','Corrige l’orthographe et la grammaire de ce texte :\n']]
  .forEach(([n,p])=>{const b=document.createElement('button');b.className='item';b.textContent=n;b.onclick=()=>{$('#in').value=p;$('#in').focus()};$('#tools').append(b)});
 
 /* --- Admin : visible seulement si ton uid figure dans la collection « admins » --- */
